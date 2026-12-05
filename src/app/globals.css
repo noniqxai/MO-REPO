@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/* الثيم الداكن العصري — عربي RTL بخط Cairo */
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  font-family: "Cairo", "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+  background:
+    radial-gradient(1100px 550px at 88% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
+    radial-gradient(950px 520px at -10% 110%, rgba(139, 92, 246, 0.13), transparent 60%),
+    #070b16;
+}
+
+pre,
+code,
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+}
