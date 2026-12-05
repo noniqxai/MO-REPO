@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>دمج الفيديو — Video Merger</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #111827;
+    --card-2: #0d1420;
+    --border: #1f2a3c;
+    --accent: #22d3ee;
+    --accent-soft: rgba(34, 211, 238, 0.12);
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --danger-bg: #2a1215;
+    --danger-border: #7f1d1d;
+    --danger-text: #fca5a5;
+    --warn-bg: #2a1c08;
+    --warn-border: #92600a;
+    --warn-text: #fcd34d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Noto Kufi Arabic", system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 16px 72px; }
+  h1 { font-size: 1.65rem; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .badge {
+    font-size: 0.7rem; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    border-radius: 999px; padding: 2px 10px;
+  }
+  .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px; margin-bottom: 16px;
+    transition: border-color 0.15s ease;
+  }
+  .card:hover { border-color: #2c3a52; }
+  .hidden { display: none !important; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  .picker {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    cursor: pointer;
+  }
+  .btn {
+    background: var(--accent); color: #06202a; border: none; border-radius: 12px;
+    padding: 12px 22px; font-size: 1rem; font-weight: 700; cursor: pointer;
+    font-family: inherit; transition: filter 0.15s ease, transform 0.05s ease;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+  .btn.ghost {
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn.ghost:hover { background: var(--accent-soft); }
+  .dl {
+    display: inline-block; background: var(--accent); color: #06202a;
+    padding: 12px 26px; border-radius: 12px; font-weight: 800;
+    text-decoration: none; transition: filter 0.15s ease;
+  }
+  .dl:hover { filter: brightness(1.12); }
+
+  .dropzone {
+    border: 1px dashed #2c3a52; border-radius: 12px; padding: 18px;
+    text-align: center; transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .dropzone.over { border-color: var(--accent); background: var(--accent-soft); }
+
+  ul.files { list-style: none; padding: 0; margin: 14px 0 0; }
+  ul.files li {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 14px; border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 8px; background: var(--card-2); font-size: 0.92rem;
+  }
+  ul.files li .fname {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    direction: ltr; text-align: left;
+  }
+  ul.files li .fsize { color: var(--muted); white-space: nowrap; }
+
+  .bar {
+    height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden;
+    margin: 6px 0 4px;
+  }
+  .bar > i {
+    display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, #22d3ee, #67e8f9);
+    border-radius: 999px; transition: width 0.3s ease;
+  }
+  .bar.big { height: 14px; }
+
+  .frow { margin-bottom: 14px; }
+  .frow .row { margin-bottom: 2px; }
+
+  .err {
+    background: var(--danger-bg); border: 1px solid var(--danger-border);
+    color: var(--danger-text); padding: 12px 16px; border-radius: 12px;
+    margin-bottom: 16px; display: none; font-size: 0.95rem;
+  }
+  .warn {
+    background: var(--warn-bg); border: 1px solid var(--warn-border);
+    color: var(--warn-text); padding: 10px 14px; border-radius: 12px;
+    margin: 16px 0 0; font-size: 0.9rem;
+  }
+  video {
+    width: 100%; border-radius: 12px; background: #000;
+    border: 1px solid var(--border); outline: none;
+  }
+  .stage-num { color: var(--accent); font-weight: 800; font-size: 1.5rem; }
+  footer { margin-top: 28px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎬 دمج الفيديو <span class="badge">v2.0</span></h1>
+  <p class="subtitle">
+    ارفع من مقطعين إلى 10 مقاطع (بحد أقصى 200MB لكل مقطع) وسيتم توحيد مقاساتها ودمجها في ملف MP4 واحد.
+  </p>
+
+  <div id="errorBox" class="err" role="alert"></div>
+
+  <!-- الخطوة 1: اختيار المقاطع -->
+  <div id="stepPick" class="card">
+    <div id="dropzone" class="dropzone">
+      <label class="picker">
+        <input id="fileInput" type="file" accept="video/*" multiple hidden />
+        <span class="btn ghost">📁 اختر المقاطع (2–10)</span>
+        <span class="muted">أو اسحب الملفات وأفلتها هنا</span>
+      </label>
+    </div>
+    <ul id="fileList" class="files"></ul>
+    <div class="row" style="margin-top: 14px">
+      <span id="totalInfo" class="muted"></span>
+      <button id="startBtn" class="btn" disabled>ابدأ الرفع والدمج</button>
+    </div>
+  </div>
+
+  <!-- الخطوة 2: رفع القطع -->
+  <div id="stepUpload" class="card hidden">
+    <h2>⬆️ جاري رفع المقاطع…</h2>
+    <div id="uploadBars"></div>
+    <div class="row">
+      <span class="muted">التقدم الإجمالي</span>
+      <span id="overallPct" class="stage-num">0%</span>
+    </div>
+    <div class="bar big"><i id="overallBar"></i></div>
+  </div>
+
+  <!-- الخطوة 3: الدمج والترميز -->
+  <div id="stepProcess" class="card hidden">
+    <h2 id="stageText">جاري تحميل المصادر…</h2>
+    <div class="bar big"><i id="processBar"></i></div>
+    <p id="processPct" class="muted" style="margin: 6px 0 0">0%</p>
+  </div>
+
+  <!-- الخطوة 4: النتيجة -->
+  <div id="stepResult" class="card hidden">
+    <h2>✅ تم الدمج بنجاح!</h2>
+    <video id="player" controls></video>
+    <div class="row" style="margin-top: 16px">
+      <a id="dlBtn" class="dl" href="#">⬇️ تحميل الملف الناتج</a>
+      <button id="againBtn" class="btn ghost">دمج مقاطع أخرى</button>
+    </div>
+    <p class="warn">⚠️ الملف يُحذف تلقائيًا بعد 24 ساعة — حمّله أو شاهده سريعًا</p>
+  </div>
+
+  <footer class="muted">Video Merger Service — H.264 + AAC · حذف تلقائي بعد 24 ساعة</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CHUNK_SIZE = 4 * 1024 * 1024; // 4MB لكل قطعة رفع
+  var MAX_RETRIES = 3; // إعادة محاولة كل قطعة حتى 3 مرات
+
+  var $ = function (id) { return document.getElementById(id); };
+  var fileInput = $("fileInput");
+  var dropzone = $("dropzone");
+  var fileList = $("fileList");
+  var totalInfo = $("totalInfo");
+  var startBtn = $("startBtn");
+  var errorBox = $("errorBox");
+  var uploadBars = $("uploadBars");
+  var overallBar = $("overallBar");
+  var overallPct = $("overallPct");
+  var stageText = $("stageText");
+  var processBar = $("processBar");
+  var processPct = $("processPct");
+  var player = $("player");
+  var dlBtn = $("dlBtn");
+  var steps = { pick: $("stepPick"), upload: $("stepUpload"), process: $("stepProcess"), result: $("stepResult") };
+
+  var files = []; // الملفات المختارة (File objects)
+  var busy = false;
+
+  function showError(msg) {
+    if (msg) {
+      errorBox.textContent = "❌ " + msg;
+      errorBox.style.display = "block";
+    } else {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+  }
+
+  function showStep(name) {
+    Object.keys(steps).forEach(function (k) {
+      steps[k].classList.toggle("hidden", k !== name);
+    });
+  }
+
+  function fmtSize(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+    if (n >= 1024) return (n / 1024).toFixed(0) + " KB";
+    return n + " بايت";
+  }
+
+  /** تحديث قائمة الملفات المختارة مع التحقق من الحدود (2..10) */
+  function setFiles(list) {
+    if (busy) return;
+    showError("");
+    if (list.length > 10) {
+      files = [];
+      renderList();
+      showError("أقصى عدد مقاطع للدمج هو 10");
+      return;
+    }
+    files = list;
+    renderList();
+    if (files.length === 1) {
+      showError("الدمج يحتاج مقطعين على الأقل");
+    }
+  }
+
+  function renderList() {
+    fileList.innerHTML = "";
+    var total = 0;
+    files.forEach(function (f) {
+      total += f.size;
+      var li = document.createElement("li");
+      var name = document.createElement("span");
+      name.className = "fname";
+      name.textContent = f.name;
+      name.title = f.name;
+      var size = document.createElement("span");
+      size.className = "fsize";
+      size.textContent = fmtSize(f.size);
+      li.appendChild(name);
+      li.appendChild(size);
+      fileList.appendChild(li);
+    });
+    totalInfo.textContent = files.length
+      ? files.length + " مقاطع · الحجم الإجمالي " + fmtSize(total)
+      : "";
+    startBtn.disabled = files.length < 2 || busy;
+  }
+
+  // ——— اختيار وسحب وإفلات الملفات ———
+  fileInput.addEventListener("change", function (e) {
+    setFiles(Array.prototype.slice.call(e.target.files));
+  });
+  ["dragenter", "dragover"].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.add("over");
+    });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.remove("over");
+    });
+  });
+  dropzone.addEventListener("drop", function (e) {
+    if (e.dataTransfer && e.dataTransfer.files) {
+      setFiles(Array.prototype.slice.call(e.dataTransfer.files));
+    }
+  });
+
+  /** إنشاء شريط تقدم لكل ملف داخل بطاقة الرفع */
+  function buildFileBar(name, idx) {
+    var wrap = document.createElement("div");
+    wrap.className = "frow";
+    var row = document.createElement("div");
+    row.className = "row";
+    var label = document.createElement("span");
+    label.className = "fname";
+    label.textContent = (idx + 1) + ". " + name;
+    label.title = name;
+    var pct = document.createElement("span");
+    pct.className = "muted";
+    pct.textContent = "0%";
+    var bar = document.createElement("div");
+    bar.className = "bar";
+    var fill = document.createElement("i");
+    bar.appendChild(fill);
+    row.appendChild(label);
+    row.appendChild(pct);
+    wrap.appendChild(row);
+    wrap.appendChild(bar);
+    uploadBars.appendChild(wrap);
+    return {
+      set: function (p) {
+        fill.style.width = p + "%";
+        pct.textContent = Math.round(p) + "%";
+      },
+    };
+  }
+
+  /** رفع قطعة واحدة مع إعادة المحاولة حتى 3 مرات */
+  async function uploadChunk(uploadUrl, fileIdx, chunkIdx, blob) {
+    var lastErr = null;
+    for (var attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        var r = await fetch(uploadUrl + "?file=" + fileIdx + "&chunk=" + chunkIdx, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: blob,
+        });
+        if (r.ok) return true;
+        var b = null;
+        try { b = await r.json(); } catch (_) {}
+        lastErr = (b && b.error) || "HTTP " + r.status;
+        // تجاوز الحجم لا يُعاد المحاولة عليه
+        if (r.status === 413) break;
+      } catch (e) {
+        lastErr = "تعذر الاتصال بالخدمة";
+      }
+    }
+    throw new Error("فشل رفع قطعة من الملف «" + name_ + "»: " + lastErr);
+  }
+
+  var name_ = ""; // اسم الملف الحالي لرسائل الخطأ
+
+  /** المسار الكامل: إنشاء مهمة → رفع القطع → الدمج → الاستعلام → العرض */
+  async function start() {
+    if (busy) return;
+    if (files.length < 2) return showError("الدمج يحتاج مقطعين على الأقل");
+    if (files.length > 10) return showError("أقصى عدد مقاطع للدمج هو 10");
+    busy = true;
+    startBtn.disabled = true;
+    showError("");
+
+    try {
+      // 1) إنشاء مهمة رفع
+      var res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          files: files.map(function (f) {
+            return { filename: f.name, totalBytes: f.size };
+          }),
+        }),
+      });
+      var data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok || !data || !data.jobId) {
+        throw new Error((data && data.error) || "تعذر إنشاء مهمة الرفع");
+      }
+      var jobId = data.jobId;
+      var uploadUrl = data.uploadUrl;
+
+      // 2) رفع كل ملف على قطع 4MB بالتسلسل
+      showStep("upload");
+      uploadBars.innerHTML = "";
+      var sent = 0;
+      var totalAll = files.reduce(function (a, f) { return a + f.size; }, 0) || 1;
+      for (var i = 0; i < files.length; i++) {
+        var f = files[i];
+        name_ = f.name;
+        var bars = buildFileBar(f.name, i);
+        var chunks = Math.max(1, Math.ceil(f.size / CHUNK_SIZE));
+        for (var j = 0; j < chunks; j++) {
+          var off = j * CHUNK_SIZE;
+          var blob = f.slice(off, Math.min(off + CHUNK_SIZE, f.size));
+          await uploadChunk(uploadUrl, i, j, blob);
+          sent += blob.size;
+          bars.set(((j + 1) / chunks) * 100);
+          var overall = Math.min(99, (sent / totalAll) * 100);
+          overallBar.style.width = overall + "%";
+          overallPct.textContent = Math.round(overall) + "%";
+        }
+      }
+
+      // 3) بدء الدمج مع الاستعلام الدوري المتوازي
+      showStep("process");
+      var finished = false;
+      var stage = function (p) {
+        if (p >= 100) return "تم!";
+        if (p >= 40) return "جاري الدمج والترميز…";
+        return "جاري تحميل المصادر…";
+      };
+      var poll = async function () {
+        try {
+          var r = await fetch("/api/jobs/" + jobId);
+          var b = await r.json();
+          if (b && b.status === "done") {
+            finished = true;
+            clearInterval(timer);
+            return showResult(b);
+          }
+          if (b && b.status === "failed") {
+            finished = true;
+            clearInterval(timer);
+            return showError(b.error || "فشل الدمج");
+          }
+          var p = Math.max(0, Math.min(100, Number(b && b.progress) || 0));
+          processBar.style.width = p + "%";
+          processPct.textContent = p + "%";
+          stageText.textContent = stage(p);
+        } catch (_) { /* نتجاهل أعطال الاستعلام المؤقتة ونعيد لاحقًا */ }
+      };
+      var timer = setInterval(poll, 2000);
+      poll();
+
+      var pr = await fetch("/api/jobs/" + jobId + "/process", { method: "POST" });
+      var pb = null;
+      try { pb = await pr.json(); } catch (_) {}
+      if (finished) return;
+      if (!pr.ok) {
+        clearInterval(timer);
+        throw new Error((pb && pb.error) || "فشل تنفيذ الدمج (HTTP " + pr.status + ")");
+      }
+      if (pb && pb.status === "done") {
+        clearInterval(timer);
+        return showResult(pb);
+      }
+      // غير ذلك — الاستعلام الدوري يواصل حتى الحالة النهائية
+    } catch (e) {
+      showError(e && e.message ? e.message : "حدث خطأ غير متوقع");
+    } finally {
+      busy = false;
+      startBtn.disabled = files.length < 2;
+    }
+  }
+
+  /** عرض النتيجة: مشغّل + زر تنزيل + تنبيه الحذف التلقائي */
+  function showResult(b) {
+    var url = b.videoUrl || b.downloadUrl || ("/api/jobs/" + (b.jobId || "") + "/video");
+    player.src = url;
+    dlBtn.href = b.downloadUrl || (url.indexOf("?") === -1 ? url + "?download=1" : url);
+    showStep("result");
+  }
+
+  /** إعادة التعيين للبدء من جديد */
+  function reset() {
+    files = [];
+    renderList();
+    uploadBars.innerHTML = "";
+    overallBar.style.width = "0%";
+    overallPct.textContent = "0%";
+    processBar.style.width = "0%";
+    processPct.textContent = "0%";
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+    fileInput.value = "";
+    showError("");
+    showStep("pick");
+  }
+
+  startBtn.addEventListener("click", start);
+  $("againBtn").addEventListener("click", reset);
+})();
+</script>
+</body>
+</html>

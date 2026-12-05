@@ -150,14 +150,23 @@ curl -sN -X POST http://localhost:3000/mcp \
 2. في [vercel.com](https://vercel.com): **Add New → Project** ثم اختر المستودع (يُكتشف Next.js تلقائيًا).
 3. **Settings → Environment Variables**: أضف `TURSO_DATABASE_URL` و `TURSO_AUTH_TOKEN` (واختياريًا `MERGER_API_BASE` و `MCP_ACCESS_TOKEN` و `MCP_MAX_WAIT`).
 4. **Deploy** — كل الاتصالات عبر HTTP (libSQL) فلا ملفات محلية مطلوبة، ومسار `/mcp` يدعم البث.
+5. **مشروع خدمة الدمج**: كرّر العملية لنفس المستودع مع **Root Directory = `merger`** وFramework = Other + متغيري Turso، وبعد نشره ضَع دومينه في `MERGER_API_BASE` للمشروع الرئيسي ثم **Redeploy**.
 
 الملف `vercel.json` يضبط `maxDuration: 60` لمسار `/mcp` (الحد الأقصى للخطة المجانية)؛ على Pro ارفعه إلى 300 مع `MCP_MAX_WAIT=300`.
 
-## خدمة دمج الفيديو (البرومبت الثاني)
+## خدمة دمج الفيديو (المجلد `merger/`)
 
 أداة `merge_videos` جاهزة كليًا في الكود وكل قواعدها مطبقة (رفض أقل من 2 وأكثر من 10 برسائل عربية، حل `task_ids` بالترتيب، فشل حتمي فوري لأخطاء الخدمة المعلنة، 404 بعد 24 ساعة، بث التقدم كل 3 ثوانٍ، وقفل `processInFlight` لمنع تزامن process مع get_task).
 
-الخدمة نفسها **مشروع منفصل** (Video Merger API v2 بنقاط `/api/jobs` ورفع أجزاء وبث Range مع ffmpeg) يُنشر على Vercel بنفسه؛ بمجرد ضبط `MERGER_API_BASE` على عنوانها تعمل أداة الدمج مباشرة بلا أي تعديل في الكود.
+الخدمة نفسها **مشروع مستقل موجود فعليًا في هذا المستودع** تحت `merger/` — Node.js CommonJS خالص (بدون Next.js): دوال Vercel Serverless + `ffmpeg-static`/`ffprobe-static` + تخزين Blobs في Turso (صفوف 2MB) + واجهة ويب عربية داكنة للرفع والدمج يدويًا.
+
+**نقاط الخدمة (Video Merger API v2):** `POST /api/jobs` (روابط أو ملفات مرفوعة) ← `POST /api/jobs/{id}/upload` (أجزاء ≤4MB) ← `POST /api/jobs/{id}/process` (تنفيذ متزامن) ← `GET /api/jobs/{id}` (الحالة والتقدم) ← `GET /api/jobs/{id}/video` (بث MP4 مع دعم Range/206) ← `DELETE /api/jobs/{id}` ← `GET /api/config` ← `GET /api/cron` (تنظيف يومي بعد 24 ساعة).
+
+**القيود:** 10 مقاطع كحد أقصى، 200MB لكل مصدر، 150MB للناتج، 600 ثانية مجموع المدد، حذف تلقائي بعد 24 ساعة. الترميز: H.264 (CRF 18) + AAC 192k + `+faststart`، قماش موحّد حتى 1920×1080 بمعدل 30fps مع تعويض صوتي صامت للمقاطع بلا صوت.
+
+**الاختبارات:** `node scripts/test-merge.js` (توليد مقطعين بأبعاد مختلفة → دمج → التحقق من القماش والمدة والصوت وsha256) و`node scripts/test-e2e.js` (كامل السيناريو عبر HTTP: رفع أجزاء، Range 206، 404، JSON تالف، حذف).
+
+**النشر:** مشروع ثانٍ على Vercel من **نفس المستودع** مع **Root Directory = `merger`** وFramework = Other، ومتغيري Turso نفسهما — ثم ضَع عنوانها في `MERGER_API_BASE` للمشروع الرئيسي. التفاصيل الكاملة في `merger/README.md`.
 
 ## الأمان
 
